@@ -1,3 +1,4 @@
+[app]
 import os
 import time
 import kivy
