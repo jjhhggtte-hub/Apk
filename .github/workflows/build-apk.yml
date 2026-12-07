@@ -19,9 +19,11 @@ jobs:
           python-version: '3.11'
 
       - name: Install system dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          sudo apt-get update -o Acquire::Retries=3
+          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 \
             git zip unzip openjdk-17-jdk autoconf libtool pkg-config \
             zlib1g-dev libncurses-dev libffi-dev libssl-dev cmake \
             libltdl-dev curl
@@ -44,6 +46,27 @@ jobs:
 
       - name: Build APK
         run: |
+          SDK_ROOT="/home/runner/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_ROOT/licenses"
+          printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\n" > "$SDK_ROOT/licenses/android-sdk-license"
+          printf "84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_ROOT/licenses/android-sdk-preview-license"
+
+          buildozer android debug || true
+
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER=$(find "$SDK_ROOT" -name "sdkmanager" -type f 2>/dev/null | head -n 1)
+          fi
+
+          if [ -n "$SDKMANAGER" ] && [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-33" "build-tools;33.0.2" || true
+          fi
+
+          mkdir -p "$SDK_ROOT/build-tools"
+          if [ -d "$SDK_ROOT/build-tools/33.0.2" ] && [ ! -e "$SDK_ROOT/build-tools/30.0.3" ]; then
+            ln -s "$SDK_ROOT/build-tools/33.0.2" "$SDK_ROOT/build-tools/30.0.3"
+          fi
+
           buildozer android debug
 
       - name: Upload APK artifact
