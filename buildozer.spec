@@ -17,8 +17,8 @@ android.permissions = INTERNET,ACCESS_FINE_LOCATION,ACCESS_COARSE_LOCATION,CAMER
 android.api = 33
 android.minapi = 21
 android.ndk = 25b
-android.accept_sdk_license = True
 android.build_tools_version = 33.0.2
+android.accept_sdk_license = True
 
 [buildozer]
 log_level = 2
