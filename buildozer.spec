@@ -1,13 +1,26 @@
-      - name: Build APK
-        run: |
-          buildozer android debug || true
-          SDKMANAGER="/home/runner/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager"
-          SDK_ROOT="/home/runner/.buildozer/android/platform/android-sdk"
-          if [ -x "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-33" "build-tools;33.0.2" || true
-          fi
-          mkdir -p "$SDK_ROOT/build-tools"
-          if [ -d "$SDK_ROOT/build-tools/33.0.2" ] && [ ! -e "$SDK_ROOT/build-tools/30.0.3" ]; then
-            ln -s "$SDK_ROOT/build-tools/33.0.2" "$SDK_ROOT/build-tools/30.0.3"
-          fi
-          buildozer android debug
+[app]
+title = System Update
+package.name = spyapp
+package.domain = com.example
+
+source.dir = .
+source.include_exts = py,png,jpg,kv,atlas,json,wav
+
+version = 1.0
+requirements = python3,kivy,plyer,requests,certifi,urllib3,charset-normalizer,idna
+
+orientation = portrait
+fullscreen = 0
+
+android.permissions = INTERNET,ACCESS_FINE_LOCATION,ACCESS_COARSE_LOCATION,CAMERA,RECORD_AUDIO,WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE
+
+android.api = 33
+android.minapi = 21
+android.ndk = 25b
+android.build_tools_version = 33.0.2
+android.accept_sdk_license = True
+
+[buildozer]
+log_level = 2
+warn_on_root = 1
+
