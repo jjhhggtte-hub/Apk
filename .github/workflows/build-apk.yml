@@ -65,11 +65,20 @@ jobs:
           ln -sf "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"
           ln -sf "$SDK_ROOT/cmdline-tools/latest/bin/avdmanager" "$SDK_ROOT/tools/bin/avdmanager" 2>/dev/null || true
 
-          if [ -d "$SDK_ROOT/build-tools/33.0.2" ] && [ ! -e "$SDK_ROOT/build-tools/30.0.3" ]; then
-            ln -s "$SDK_ROOT/build-tools/33.0.2" "$SDK_ROOT/build-tools/30.0.3"
+          if [ -d "$SDK_ROOT/build-tools/33.0.2" ] && [ ! -e "$SDK_ROOT/build-tools/38.0.3" ]; then
+            ln -s "$SDK_ROOT/build-tools/33.0.2" "$SDK_ROOT/build-tools/38.0.3"
           fi
 
-          buildozer android debug
+          set -o pipefail
+          buildozer android debug 2>&1 | tee buildozer.log
+          EXIT_CODE=${PIPESTATUS[0]}
+          if [ $EXIT_CODE -ne 0 ]; then
+            echo "=== MATCHING ERROR / FAILURE LINES ==="
+            grep -iE "error:|command failed|traceback|exception|no such file|failed" buildozer.log | tail -n 50 || true
+            echo "=== LAST 80 LINES OF LOG ==="
+            tail -n 80 buildozer.log
+            exit $EXIT_CODE
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
