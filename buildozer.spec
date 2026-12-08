@@ -7,7 +7,8 @@ source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,wav
 
 version = 1.0
-requirements = python3,kivy,plyer,requests,certifi,urllib3,charset-normalizer,idna
+requirements = python3,kivy==2.3.1,setuptools,wheel,plyer,requests,certifi,urllib3,charset-normalizer,idna
+python.version = 3.11
 
 orientation = portrait
 fullscreen = 0
@@ -23,4 +24,3 @@ android.accept_sdk_license = True
 [buildozer]
 log_level = 2
 warn_on_root = 1
-
