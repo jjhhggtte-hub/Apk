@@ -1,47 +1,12 @@
-name: Build Android APK
-
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Install system dependencies
-        env:
-          DEBIAN_FRONTEND: noninteractive
-        run: |
-          sudo apt-get update -o Acquire::Retries=3
-          sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 \
-            git zip unzip openjdk-17-jdk autoconf libtool pkg-config \
-            zlib1g-dev libncurses-dev libffi-dev libssl-dev cmake \
-            libltdl-dev curl
-
-      - name: Install Buildozer and Cython
-        run: |
-          pip install --upgrade pip wheel setuptools
-          pip install --user --upgrade buildozer cython==0.29.36 virtualenv
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
-
       - name: Cache Buildozer & SDK/NDK
         uses: actions/cache@v4
         with:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec', '.github/workflows/build-apk.yml') }}
           restore-keys: |
+            buildozer-${{ runner.os }}-py311-
             buildozer-${{ runner.os }}-
 
       - name: Build APK
@@ -65,9 +30,11 @@ jobs:
           ln -sf "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"
           ln -sf "$SDK_ROOT/cmdline-tools/latest/bin/avdmanager" "$SDK_ROOT/tools/bin/avdmanager" 2>/dev/null || true
 
-          if [ -d "$SDK_ROOT/build-tools/33.0.2" ] && [ ! -e "$SDK_ROOT/build-tools/38.0.3" ]; then
-            ln -s "$SDK_ROOT/build-tools/33.0.2" "$SDK_ROOT/build-tools/38.0.3"
+          if [ -d "$SDK_ROOT/build-tools/33.0.2" ] && [ ! -e "$SDK_ROOT/build-tools/30.0.3" ]; then
+            ln -s "$SDK_ROOT/build-tools/33.0.2" "$SDK_ROOT/build-tools/30.0.3"
           fi
+
+          rm -rf .buildozer/android/platform/build-*
 
           set -o pipefail
           buildozer android debug 2>&1 | tee buildozer.log
@@ -80,8 +47,3 @@ jobs:
             exit $EXIT_CODE
           fi
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-apk
-          path: bin/*.apk
