@@ -115,10 +115,8 @@ jobs:
           EXIT_CODE=${PIPESTATUS[0]}
 
           if [ $EXIT_CODE -ne 0 ]; then
-            echo "================ MATCHING ERROR LINES ================"
-            grep -iE "error:|command failed|traceback|exception|no such file|failed|could not|permission denied" buildozer.log | tail -n 60 || true
-            echo "================ LAST 120 LINES OF LOG ================"
-            tail -n 120 buildozer.log || true
+            echo "================ LAST 25 LINES OF LOG ================"
+            tail -n 25 buildozer.log || true
             exit $EXIT_CODE
           fi
 
@@ -128,3 +126,10 @@ jobs:
         with:
           name: android-apk
           path: bin/*.apk
+
+      - name: Upload buildozer log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: buildozer-failure-log
+          path: buildozer.log
