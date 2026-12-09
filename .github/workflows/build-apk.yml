@@ -24,9 +24,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-cache-api33-ndk25b-v7-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-cache-api33-ndk25b-v8-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-cache-api33-ndk25b-v7-${{ runner.os }}-
+            buildozer-cache-api33-ndk25b-v8-${{ runner.os }}-
 
       - name: Install system dependencies
         run: |
@@ -73,16 +73,23 @@ jobs:
 
           WRAP_BIN="/tmp/autoreconf-wrap"
           mkdir -p "$WRAP_BIN"
-          cat <<'EOF' > "$WRAP_BIN/autoreconf"
-#!/usr/bin/env bash
-if [ -f "configure.ac" ] && grep -q "LT_SYS_SYMBOL_USCORE" "configure.ac" 2>/dev/null; then
-  if ! grep -q "m4_pattern_allow(\[LT_SYS_SYMBOL_USCORE\])" "configure.ac" 2>/dev/null; then
-    sed -i '1i m4_pattern_allow([LT_SYS_SYMBOL_USCORE])' "configure.ac"
-  fi
-fi
-exec /usr/bin/autoreconf "$@"
-EOF
-          chmod +x "$WRAP_BIN/autoreconf"
+          python3 - <<'PYEOF'
+          import os, stat
+          path = "/tmp/autoreconf-wrap/autoreconf"
+          code = """#!/usr/bin/env bash
+          if [ -f "configure.ac" ]; then
+            if grep -q "LT_SYS_SYMBOL_USCORE" "configure.ac" 2>/dev/null; then
+              if ! grep -q "m4_pattern_allow(\\[LT_SYS_SYMBOL_USCORE\\])" "configure.ac" 2>/dev/null; then
+                sed -i '1i m4_pattern_allow([LT_SYS_SYMBOL_USCORE])' "configure.ac"
+              fi
+            fi
+          fi
+          exec /usr/bin/autoreconf "$@"
+          """
+          with open(path, "w", encoding="utf-8") as f:
+              f.write("\n".join(line.lstrip() for line in code.strip("\n").splitlines()) + "\n")
+          os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+          PYEOF
           export PATH="$WRAP_BIN:$PATH"
 
           buildozer android debug 2>&1 | tee buildozer.log
