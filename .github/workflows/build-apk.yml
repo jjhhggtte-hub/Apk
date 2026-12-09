@@ -2,7 +2,7 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main ]
+    branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
@@ -10,86 +10,45 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential \
-            git \
-            zip \
-            unzip \
-            openjdk-17-jdk \
-            python3-pip \
-            python3-venv \
-            autoconf \
-            automake \
-            libtool \
-            libtool-bin \
-            m4 \
-            pkg-config \
-            zlib1g-dev \
-            libncurses5-dev \
-            libncursesw5-dev \
-            libtinfo6 \
-            cmake \
-            libffi-dev \
-            libssl-dev \
-            ccache \
-            patchelf
-          pip install --upgrade pip "setuptools<80" wheel
-          pip install --user --upgrade buildozer cython==0.29.36 virtualenv
-
-      - name: Cache Buildozer & SDK/NDK
+      - name: Cache Buildozer & Android SDK/NDK
         uses: actions/cache@v4
         with:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v6-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec', '.github/workflows/build-apk.yml', 'Apk/buildozer.spec', 'Apk/.github/workflows/build-apk.yml') }}
+          key: buildozer-cache-api33-ndk25b-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-v6-${{ runner.os }}-py311-
+            buildozer-cache-api33-ndk25b-${{ runner.os }}-
 
-      - name: Build APK
+      - name: Install system dependencies
         run: |
-          export PATH="$HOME/.local/bin:$PATH"
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential git zip unzip openjdk-17-jdk \
+            python3-pip python3-venv autoconf automake libtool libtool-bin m4 \
+            pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 \
+            cmake libffi-dev libssl-dev ccache patch
 
-          if [ -f /usr/share/aclocal/ltoptions.m4 ] && ! grep -q "LT_SYS_SYMBOL_USCORE" /usr/share/aclocal/ltoptions.m4; then
-            echo 'm4_pattern_allow([LT_SYS_SYMBOL_USCORE])' | sudo tee -a /usr/share/aclocal/ltoptions.m4 > /dev/null
-          fi
+      - name: Install Buildozer and Cython
+        run: |
+          python -m pip install --upgrade pip "setuptools<80" wheel
+          pip install --user --upgrade buildozer cython==0.29.36 virtualenv
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
 
-          SDK_ROOT="/home/runner/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_ROOT/cmdline-tools" "$SDK_ROOT/licenses"
-          printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\n" > "$SDK_ROOT/licenses/android-sdk-license"
-          printf "84831b9409646a918e30573bab4c9c91346d8abd\n" > "$SDK_ROOT/licenses/android-sdk-preview-license"
-
-          if [ ! -x "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
-            curl -sSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o /tmp/cmdtools.zip
-            unzip -q /tmp/cmdtools.zip -d "$SDK_ROOT/cmdline-tools"
-            mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
-            rm -f /tmp/cmdtools.zip
-          fi
-
-          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" \
-            "platform-tools" "platforms;android-33" "build-tools;33.0.2"
-
-          mkdir -p "$SDK_ROOT/tools/bin" "$SDK_ROOT/build-tools"
-          ln -sf "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "$SDK_ROOT/tools/bin/sdkmanager"
-          ln -sf "$SDK_ROOT/cmdline-tools/latest/bin/avdmanager" "$SDK_ROOT/tools/bin/avdmanager" 2>/dev/null || true
-
-          if [ -d "$SDK_ROOT/build-tools/33.0.2" ] && [ ! -e "$SDK_ROOT/build-tools/30.0.3" ]; then
-            ln -s "$SDK_ROOT/build-tools/33.0.2" "$SDK_ROOT/build-tools/30.0.3"
-          fi
-
+      - name: Build APK with Buildozer
+        run: |
+          set -o pipefail
           rm -rf .buildozer/android/platform/build-*
 
+          # إصلاح شائع لـ libffi عند الحاجة
           (
             while true; do
               for cfg in .buildozer/android/platform/build-*/build/other_builds/libffi/*/libffi/configure.ac; do
@@ -101,22 +60,23 @@ jobs:
             done
           ) &
           PATCH_PID=$!
-          trap "kill $PATCH_PID 2>/dev/null || true" EXIT
+          trap 'kill $PATCH_PID 2>/dev/null || true' EXIT
 
-          set -o pipefail
           buildozer android debug 2>&1 | tee buildozer.log
           EXIT_CODE=${PIPESTATUS[0]}
+
           kill $PATCH_PID 2>/dev/null || true
 
           if [ $EXIT_CODE -ne 0 ]; then
-            echo "=== MATCHING ERROR / FAILURE LINES ==="
-            grep -iE "error:|command failed|traceback|exception|no such file|failed" buildozer.log | tail -n 50 || true
-            echo "=== LAST 80 LINES OF LOG ==="
-            tail -n 80 buildozer.log
+            echo "================ MATCHING ERROR LINES ================"
+            grep -iE "error:|command failed|traceback|exception|no such file|failed|could not|permission denied" buildozer.log | tail -n 60 || true
+            echo "================ LAST 120 LINES OF LOG ================"
+            tail -n 120 buildozer.log || true
             exit $EXIT_CODE
           fi
 
       - name: Upload APK artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: android-apk
