@@ -24,9 +24,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-cache-api33-ndk25b-v2-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-cache-api33-ndk25b-v3-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-cache-api33-ndk25b-v2-${{ runner.os }}-
+            buildozer-cache-api33-ndk25b-v3-${{ runner.os }}-
 
       - name: Install system dependencies
         run: |
@@ -35,7 +35,7 @@ jobs:
             build-essential git zip unzip openjdk-17-jdk \
             python3-pip python3-venv autoconf automake libtool libtool-bin m4 \
             pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev \
-            cmake libffi-dev libssl-dev ccache patch
+            cmake libffi-dev libssl-dev ccache patch curl
 
       - name: Install Buildozer and Cython
         run: |
@@ -49,13 +49,26 @@ jobs:
           rm -rf .buildozer/android/platform/build-*
 
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_DIR"
-          if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
-              "platforms;android-33" "build-tools;33.0.2" || true
+          mkdir -p "$SDK_DIR/cmdline-tools"
+
+          if [ ! -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            CMDLINE_ZIP="/tmp/commandlinetools-linux.zip"
+            curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$CMDLINE_ZIP"
+            unzip -q "$CMDLINE_ZIP" -d "$SDK_DIR/cmdline-tools"
+            mv "$SDK_DIR/cmdline-tools/cmdline-tools" "$SDK_DIR/cmdline-tools/latest"
+            rm -f "$CMDLINE_ZIP"
           fi
+
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" --licenses >/dev/null 2>&1 || true
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
+            "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+
+          mkdir -p "$SDK_DIR/tools/bin"
+          ln -sf "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "$SDK_DIR/tools/bin/sdkmanager"
+          ln -sf "$SDK_DIR/cmdline-tools/latest/bin/avdmanager" "$SDK_DIR/tools/bin/avdmanager" 2>/dev/null || true
+
           if [ -d "$SDK_DIR/build-tools/33.0.2" ] && [ ! -e "$SDK_DIR/build-tools/30.0.0rc1" ]; then
-            ln -s "$SDK_DIR/build-tools/33.0.2" "$SDK_DIR/build-tools/30.0.0rc1" || true
+            ln -sf "$SDK_DIR/build-tools/33.0.2" "$SDK_DIR/build-tools/30.0.0rc1"
           fi
 
           # إصلاح شائع لـ libffi عند الحاجة
