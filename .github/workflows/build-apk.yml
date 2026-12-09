@@ -44,7 +44,7 @@ jobs:
             libssl-dev \
             ccache \
             patchelf
-          pip install --upgrade pip setuptools wheel
+          pip install --upgrade pip "setuptools<80" wheel
           pip install --user --upgrade buildozer cython==0.29.36 virtualenv
 
       - name: Cache Buildozer & SDK/NDK
@@ -53,15 +53,14 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v5-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec', '.github/workflows/build-apk.yml', 'Apk/buildozer.spec', 'Apk/.github/workflows/build-apk.yml') }}
+          key: buildozer-v6-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec', '.github/workflows/build-apk.yml', 'Apk/buildozer.spec', 'Apk/.github/workflows/build-apk.yml') }}
           restore-keys: |
-            buildozer-v5-${{ runner.os }}-py311-
+            buildozer-v6-${{ runner.os }}-py311-
 
       - name: Build APK
         run: |
           export PATH="$HOME/.local/bin:$PATH"
 
-          # السماح بالماكرو LT_SYS_SYMBOL_USCORE في m4 / autoconf عند بناء libffi
           if [ -f /usr/share/aclocal/ltoptions.m4 ] && ! grep -q "LT_SYS_SYMBOL_USCORE" /usr/share/aclocal/ltoptions.m4; then
             echo 'm4_pattern_allow([LT_SYS_SYMBOL_USCORE])' | sudo tee -a /usr/share/aclocal/ltoptions.m4 > /dev/null
           fi
@@ -91,7 +90,6 @@ jobs:
 
           rm -rf .buildozer/android/platform/build-*
 
-          # مراقبة مجلد libffi أثناء البناء وإضافة m4_pattern_allow إلى configure.ac فور إنشائه
           (
             while true; do
               for cfg in .buildozer/android/platform/build-*/build/other_builds/libffi/*/libffi/configure.ac; do
