@@ -30,7 +30,10 @@ jobs:
             python3-pip \
             python3-venv \
             autoconf \
+            automake \
             libtool \
+            libtool-bin \
+            m4 \
             pkg-config \
             zlib1g-dev \
             libncurses5-dev \
@@ -39,7 +42,6 @@ jobs:
             cmake \
             libffi-dev \
             libssl-dev \
-            automake \
             ccache \
             patchelf
           pip install --upgrade pip setuptools wheel
@@ -51,9 +53,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v2-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec', '.github/workflows/build-apk.yml', 'Apk/buildozer.spec', 'Apk/.github/workflows/build-apk.yml') }}
+          key: buildozer-v3-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec', '.github/workflows/build-apk.yml', 'Apk/buildozer.spec', 'Apk/.github/workflows/build-apk.yml') }}
           restore-keys: |
-            buildozer-v2-${{ runner.os }}-py311-
+            buildozer-v3-${{ runner.os }}-py311-
 
       - name: Build APK
         run: |
@@ -82,6 +84,7 @@ jobs:
           fi
 
           rm -rf .buildozer/android/platform/build-*
+          rm -rf .buildozer/android/platform/build-*/build/other_builds/libffi
 
           set -o pipefail
           buildozer android debug 2>&1 | tee buildozer.log
