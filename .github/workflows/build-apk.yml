@@ -24,9 +24,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-cache-api33-ndk25b-v5-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-cache-api33-ndk25b-v6-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-cache-api33-ndk25b-v5-${{ runner.os }}-
+            buildozer-cache-api33-ndk25b-v6-${{ runner.os }}-
 
       - name: Install system dependencies
         run: |
@@ -71,24 +71,23 @@ jobs:
             ln -sf "$SDK_DIR/build-tools/33.0.2" "$SDK_DIR/build-tools/30.0.0rc1"
           fi
 
-          # إصلاح LT_SYS_SYMBOL_USCORE في configure.ac لمكتبة libffi قبل تشغيل autoreconf
-          (
-            while true; do
-              find .buildozer -name "configure.ac" 2>/dev/null | while read -r cfg; do
-                if grep -q "LT_SYS_SYMBOL_USCORE" "$cfg" 2>/dev/null && ! grep -q "m4_pattern_allow(\[LT_SYS_SYMBOL_USCORE\])" "$cfg" 2>/dev/null; then
-                  sed -i '1i m4_pattern_allow([LT_SYS_SYMBOL_USCORE])' "$cfg" 2>/dev/null || true
-                fi
-              done
-              sleep 0.2
-            done
-          ) &
-          PATCH_PID=$!
-          trap 'kill $PATCH_PID 2>/dev/null || true' EXIT
+          # غلاف مضمون لـ autoreconf لإصلاح LT_SYS_SYMBOL_USCORE قبل تشغيل autoconf
+          WRAP_BIN="/tmp/autoreconf-wrap"
+          mkdir -p "$WRAP_BIN"
+          cat <<'EOF' > "$WRAP_BIN/autoreconf"
+#!/usr/bin/env bash
+if [ -f "configure.ac" ] && grep -q "LT_SYS_SYMBOL_USCORE" "configure.ac" 2>/dev/null; then
+  if ! grep -q "m4_pattern_allow(\[LT_SYS_SYMBOL_USCORE\])" "configure.ac" 2>/dev/null; then
+    sed -i '1i m4_pattern_allow([LT_SYS_SYMBOL_USCORE])' "configure.ac"
+  fi
+fi
+exec /usr/bin/autoreconf "$@"
+EOF
+          chmod +x "$WRAP_BIN/autoreconf"
+          export PATH="$WRAP_BIN:$PATH"
 
           buildozer android debug 2>&1 | tee buildozer.log
           EXIT_CODE=${PIPESTATUS[0]}
-
-          kill $PATCH_PID 2>/dev/null || true
 
           if [ $EXIT_CODE -ne 0 ]; then
             echo "================ MATCHING ERROR LINES ================"
