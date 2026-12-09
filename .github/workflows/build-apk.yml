@@ -24,9 +24,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-cache-api33-ndk25b-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-cache-api33-ndk25b-v2-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-cache-api33-ndk25b-${{ runner.os }}-
+            buildozer-cache-api33-ndk25b-v2-${{ runner.os }}-
 
       - name: Install system dependencies
         run: |
@@ -47,6 +47,16 @@ jobs:
         run: |
           set -o pipefail
           rm -rf .buildozer/android/platform/build-*
+
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR"
+          if [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_DIR" \
+              "platforms;android-33" "build-tools;33.0.2" || true
+          fi
+          if [ -d "$SDK_DIR/build-tools/33.0.2" ] && [ ! -e "$SDK_DIR/build-tools/30.0.0rc1" ]; then
+            ln -s "$SDK_DIR/build-tools/33.0.2" "$SDK_DIR/build-tools/30.0.0rc1" || true
+          fi
 
           # إصلاح شائع لـ libffi عند الحاجة
           (
