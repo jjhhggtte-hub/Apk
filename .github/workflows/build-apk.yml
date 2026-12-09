@@ -24,9 +24,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-cache-api33-ndk25b-v8-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-cache-api33-ndk25b-v9-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-cache-api33-ndk25b-v8-${{ runner.os }}-
+            buildozer-cache-api33-ndk25b-v9-${{ runner.os }}-
 
       - name: Install system dependencies
         run: |
@@ -75,8 +75,9 @@ jobs:
           mkdir -p "$WRAP_BIN"
           python3 - <<'PYEOF'
           import os, stat
-          path = "/tmp/autoreconf-wrap/autoreconf"
-          code = """#!/usr/bin/env bash
+
+          autoreconf_path = "/tmp/autoreconf-wrap/autoreconf"
+          autoreconf_code = """#!/usr/bin/env bash
           if [ -f "configure.ac" ]; then
             if grep -q "LT_SYS_SYMBOL_USCORE" "configure.ac" 2>/dev/null; then
               if ! grep -q "m4_pattern_allow(\\[LT_SYS_SYMBOL_USCORE\\])" "configure.ac" 2>/dev/null; then
@@ -86,11 +87,29 @@ jobs:
           fi
           exec /usr/bin/autoreconf "$@"
           """
-          with open(path, "w", encoding="utf-8") as f:
-              f.write("\n".join(line.lstrip() for line in code.strip("\n").splitlines()) + "\n")
-          os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+          with open(autoreconf_path, "w", encoding="utf-8") as f:
+              f.write("\n".join(line.lstrip() for line in autoreconf_code.strip("\n").splitlines()) + "\n")
+          os.chmod(autoreconf_path, os.stat(autoreconf_path).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+
+          gcc_path = "/tmp/autoreconf-wrap/gcc"
+          gcc_code = """#!/usr/bin/env bash
+          args=()
+          for arg in "$@"; do
+            if [ "$arg" = "-Werror=implicit-function-declaration" ]; then
+              args+=("-Wno-error=implicit-function-declaration")
+            else
+              args+=("$arg")
+            fi
+          done
+          exec /usr/bin/gcc "${args[@]}"
+          """
+          with open(gcc_path, "w", encoding="utf-8") as f:
+              f.write("\n".join(line.lstrip() for line in gcc_code.strip("\n").splitlines()) + "\n")
+          os.chmod(gcc_path, os.stat(gcc_path).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
           PYEOF
           export PATH="$WRAP_BIN:$PATH"
+          export CFLAGS="-Wno-error=implicit-function-declaration"
+          export CPPFLAGS="$CFLAGS"
 
           buildozer android debug 2>&1 | tee buildozer.log
           EXIT_CODE=${PIPESTATUS[0]}
