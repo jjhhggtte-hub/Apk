@@ -53,13 +53,17 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v3-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec', '.github/workflows/build-apk.yml', 'Apk/buildozer.spec', 'Apk/.github/workflows/build-apk.yml') }}
+          key: buildozer-v4-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec', '.github/workflows/build-apk.yml', 'Apk/buildozer.spec', 'Apk/.github/workflows/build-apk.yml') }}
           restore-keys: |
-            buildozer-v3-${{ runner.os }}-py311-
+            buildozer-v4-${{ runner.os }}-py311-
 
       - name: Build APK
         run: |
           export PATH="$HOME/.local/bin:$PATH"
+          export LIBTOOLIZE="/usr/bin/libtoolize"
+          export ACLOCAL_PATH="/usr/share/aclocal"
+          export AUTORECONF="autoreconf -fiv"
+
           SDK_ROOT="/home/runner/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_ROOT/cmdline-tools" "$SDK_ROOT/licenses"
           printf "24333f8a63b6825ea9c5514f83c2829b004d1fee\n" > "$SDK_ROOT/licenses/android-sdk-license"
@@ -84,7 +88,6 @@ jobs:
           fi
 
           rm -rf .buildozer/android/platform/build-*
-          rm -rf .buildozer/android/platform/build-*/build/other_builds/libffi
 
           set -o pipefail
           buildozer android debug 2>&1 | tee buildozer.log
