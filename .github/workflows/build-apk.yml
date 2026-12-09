@@ -53,16 +53,18 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-v4-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec', '.github/workflows/build-apk.yml', 'Apk/buildozer.spec', 'Apk/.github/workflows/build-apk.yml') }}
+          key: buildozer-v5-${{ runner.os }}-py311-${{ hashFiles('buildozer.spec', '.github/workflows/build-apk.yml', 'Apk/buildozer.spec', 'Apk/.github/workflows/build-apk.yml') }}
           restore-keys: |
-            buildozer-v4-${{ runner.os }}-py311-
+            buildozer-v5-${{ runner.os }}-py311-
 
       - name: Build APK
         run: |
           export PATH="$HOME/.local/bin:$PATH"
-          export LIBTOOLIZE="/usr/bin/libtoolize"
-          export ACLOCAL_PATH="/usr/share/aclocal"
-          export AUTORECONF="autoreconf -fiv"
+
+          # السماح بالماكرو LT_SYS_SYMBOL_USCORE في m4 / autoconf عند بناء libffi
+          if [ -f /usr/share/aclocal/ltoptions.m4 ] && ! grep -q "LT_SYS_SYMBOL_USCORE" /usr/share/aclocal/ltoptions.m4; then
+            echo 'm4_pattern_allow([LT_SYS_SYMBOL_USCORE])' | sudo tee -a /usr/share/aclocal/ltoptions.m4 > /dev/null
+          fi
 
           SDK_ROOT="/home/runner/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_ROOT/cmdline-tools" "$SDK_ROOT/licenses"
@@ -89,9 +91,25 @@ jobs:
 
           rm -rf .buildozer/android/platform/build-*
 
+          # مراقبة مجلد libffi أثناء البناء وإضافة m4_pattern_allow إلى configure.ac فور إنشائه
+          (
+            while true; do
+              for cfg in .buildozer/android/platform/build-*/build/other_builds/libffi/*/libffi/configure.ac; do
+                if [ -f "$cfg" ] && ! grep -q "LT_SYS_SYMBOL_USCORE" "$cfg"; then
+                  sed -i '1i m4_pattern_allow([LT_SYS_SYMBOL_USCORE])' "$cfg" 2>/dev/null || true
+                fi
+              done
+              sleep 1
+            done
+          ) &
+          PATCH_PID=$!
+          trap "kill $PATCH_PID 2>/dev/null || true" EXIT
+
           set -o pipefail
           buildozer android debug 2>&1 | tee buildozer.log
           EXIT_CODE=${PIPESTATUS[0]}
+          kill $PATCH_PID 2>/dev/null || true
+
           if [ $EXIT_CODE -ne 0 ]; then
             echo "=== MATCHING ERROR / FAILURE LINES ==="
             grep -iE "error:|command failed|traceback|exception|no such file|failed" buildozer.log | tail -n 50 || true
