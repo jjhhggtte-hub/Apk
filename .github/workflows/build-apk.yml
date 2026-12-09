@@ -24,9 +24,9 @@ jobs:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-cache-api33-ndk25b-v6-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-cache-api33-ndk25b-v7-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-cache-api33-ndk25b-v6-${{ runner.os }}-
+            buildozer-cache-api33-ndk25b-v7-${{ runner.os }}-
 
       - name: Install system dependencies
         run: |
@@ -71,7 +71,6 @@ jobs:
             ln -sf "$SDK_DIR/build-tools/33.0.2" "$SDK_DIR/build-tools/30.0.0rc1"
           fi
 
-          # غلاف مضمون لـ autoreconf لإصلاح LT_SYS_SYMBOL_USCORE قبل تشغيل autoconf
           WRAP_BIN="/tmp/autoreconf-wrap"
           mkdir -p "$WRAP_BIN"
           cat <<'EOF' > "$WRAP_BIN/autoreconf"
@@ -103,4 +102,3 @@ EOF
         with:
           name: android-apk
           path: bin/*.apk
-          
