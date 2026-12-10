@@ -1,8 +1,10 @@
-name: Build Android APK
+name: Build APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -10,43 +12,62 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: '3.11'
 
-      - name: Cache Buildozer & Android SDK/NDK
+      - name: Cache buildozer dependencies
+        id: cache-buildozer
         uses: actions/cache@v4
         with:
           path: |
             ~/.buildozer
             .buildozer
-          key: buildozer-cache-api33-ndk25b-v9-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+            ~/.local/share/virtualenvs
+          key: ${{ runner.os }}-buildozer-api33-ndk25b-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
-            buildozer-cache-api33-ndk25b-v9-${{ runner.os }}-
+            ${{ runner.os }}-buildozer-api33-ndk25b-
 
       - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential git zip unzip openjdk-17-jdk \
-            python3-pip python3-venv autoconf automake libtool libtool-bin m4 \
-            pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev \
-            cmake libffi-dev libssl-dev ccache patch curl
+            build-essential \
+            git \
+            zip \
+            unzip \
+            openjdk-17-jdk \
+            python3-dev \
+            python3-venv \
+            autoconf \
+            automake \
+            libtool \
+            libtool-bin \
+            m4 \
+            pkg-config \
+            zlib1g-dev \
+            libncurses5-dev \
+            libncursesw5-dev \
+            cmake \
+            libffi-dev \
+            libssl-dev \
+            ccache \
+            patchelf \
+            curl
 
-      - name: Install Buildozer and Cython
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip "setuptools<80" wheel
-          pip install --user --upgrade buildozer cython==0.29.36 virtualenv
+          pip install --user buildozer cython==0.29.36 virtualenv
           echo "$HOME/.local/bin" >> $GITHUB_PATH
 
-      - name: Build APK with Buildozer
+      - name: Build APK
         run: |
           set -o pipefail
-          rm -rf .buildozer/android/platform/build-*
 
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_DIR/cmdline-tools"
@@ -107,7 +128,8 @@ jobs:
               f.write("\n".join(line.lstrip() for line in gcc_code.strip("\n").splitlines()) + "\n")
           os.chmod(gcc_path, os.stat(gcc_path).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
           PYEOF
-          export PATH="$WRAP_BIN:$PATH"
+
+          export PATH="$HOME/.local/bin:$WRAP_BIN:$PATH"
           export CFLAGS="-Wno-error=implicit-function-declaration"
           export CPPFLAGS="$CFLAGS"
 
@@ -115,16 +137,24 @@ jobs:
           EXIT_CODE=${PIPESTATUS[0]}
 
           if [ $EXIT_CODE -ne 0 ]; then
-            echo "================ LAST 25 LINES OF LOG ================"
-            tail -n 25 buildozer.log || true
+            echo "================ GRADLE / BUILD ERROR DETAILS ================"
+            grep -E "FAILURE:|Execution failed for task|A problem occurred|Could not|error:|FAILED|gradlew failed" -B 2 -A 8 buildozer.log | tail -n 45 || true
+            echo "================ GRADLE STACKTRACE (IF DIST EXISTS) ================"
+            DIST_DIR=$(find .buildozer/android/platform -maxdepth 4 -type d -name "dists" 2>/dev/null | head -n 1)
+            if [ -n "$DIST_DIR" ]; then
+              APP_DIST=$(find "$DIST_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+              if [ -x "$APP_DIST/gradlew" ]; then
+                (cd "$APP_DIST" && ./gradlew assembleDebug --stacktrace --no-daemon) || true
+              fi
+            fi
             exit $EXIT_CODE
           fi
 
-      - name: Upload APK artifact
+      - name: Upload APK
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: android-apk
+          name: apk-output
           path: bin/*.apk
 
       - name: Upload buildozer log on failure
@@ -133,3 +163,4 @@ jobs:
         with:
           name: buildozer-failure-log
           path: buildozer.log
+
