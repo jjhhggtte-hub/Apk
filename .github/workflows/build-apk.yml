@@ -20,17 +20,17 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Cache buildozer dependencies
-        id: cache-buildozer
+      - name: Cache buildozer and python-for-android
         uses: actions/cache@v4
         with:
           path: |
             ~/.buildozer
             .buildozer
-            ~/.local/share/virtualenvs
+            ~/.local/share/python-for-android
           key: ${{ runner.os }}-buildozer-api33-ndk25b-${{ hashFiles('buildozer.spec') }}
           restore-keys: |
             ${{ runner.os }}-buildozer-api33-ndk25b-
+            ${{ runner.os }}-buildozer-
 
       - name: Install system dependencies
         run: |
@@ -163,4 +163,3 @@ jobs:
         with:
           name: buildozer-failure-log
           path: buildozer.log
-
