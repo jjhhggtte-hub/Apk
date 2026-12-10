@@ -1,20 +1,33 @@
 [app]
+
+# عنوان التطبيق
 title = System Update
+
+# اسم الحزمة
 package.name = spyapp
 package.domain = com.example
 
+# دليل المصدر
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,wav
 
+# الإصدار
 version = 1.0
-requirements = python3,kivy==2.3.1,plyer,requests,certifi,urllib3,charset-normalizer,idna
+
+# المكتبات المطلوبة (مبسطة لتسريع البناء)
+requirements = python3,kivy,plyer,requests,certifi,urllib3,idna
+
+# إصدار بايثون
 python.version = 3.11
 
+# اتجاه الشاشة
 orientation = portrait
 fullscreen = 0
 
+# الأذونات
 android.permissions = INTERNET,ACCESS_FINE_LOCATION,ACCESS_COARSE_LOCATION,CAMERA,RECORD_AUDIO,WRITE_EXTERNAL_STORAGE,READ_EXTERNAL_STORAGE
 
+# إعدادات أندرويد
 android.api = 33
 android.minapi = 21
 android.ndk = 25b
